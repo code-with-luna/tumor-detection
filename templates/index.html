@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroScan — Brain Tumor Detection</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #0a0e17;
+      --panel:     #111827;
+      --border:    #1f2d45;
+      --accent:    #3b8beb;
+      --accent2:   #22d3ee;
+      --danger:    #ef4444;
+      --safe:      #10b981;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --scan-glow: rgba(59,139,235,0.18);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    /* ── Top bar ── */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .logo-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; } 50% { opacity: 0.4; }
+    }
+    .logo-text {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fff;
+    }
+    .logo-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      margin-left: 0.25rem;
+      margin-top: 1px;
+    }
+    .badge {
+      margin-left: auto;
+      font-size: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent2);
+      border: 1px solid var(--accent2);
+      padding: 2px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.1em;
+    }
+
+    /* ── Main layout ── */
+    main {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+    }
+
+    /* ── Drop zone ── */
+    #drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      position: relative;
+    }
+    #drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(59,139,235,0.06);
+      box-shadow: 0 0 30px var(--scan-glow);
+    }
+    #drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon {
+      font-size: 2.8rem;
+      margin-bottom: 0.75rem;
+      display: block;
+      filter: drop-shadow(0 0 6px var(--accent));
+    }
+    .drop-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 0.35rem;
+    }
+    .drop-hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ── Analyze button ── */
+    #analyze-btn {
+      display: none;
+      margin: 1.25rem auto 0;
+      padding: 0.65rem 2.4rem;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 0 18px rgba(59,139,235,0.35);
+    }
+    #analyze-btn:hover { background: #2f78d6; box-shadow: 0 0 28px rgba(59,139,235,0.55); }
+    #analyze-btn:active { transform: scale(0.97); }
+    #analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── Preview strip ── */
+    #preview-name {
+      display: none;
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent2);
+      margin-top: 0.9rem;
+      text-align: center;
+    }
+
+    /* ── Spinner ── */
+    #spinner {
+      display: none;
+      text-align: center;
+      padding: 2.5rem 0;
+    }
+    .spin-ring {
+      width: 48px; height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      display: inline-block;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #spinner p {
+      margin-top: 0.85rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── Results ── */
+    #results { display: none; margin-top: 2.5rem; }
+
+    .section-label {
+      font-size: 0.68rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+
+    /* Scan cards */
+    .scan-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 640px) { .scan-grid { grid-template-columns: 1fr; } }
+
+    .scan-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .scan-card-header {
+      padding: 0.55rem 1rem;
+      font-size: 0.72rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .scan-card-header span.dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .scan-card img {
+      display: block;
+      width: 100%;
+      image-rendering: crisp-edges;
+    }
+
+    /* Metrics grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.8rem;
+    }
+    .metric-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .metric-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .metric-card.highlight::before { opacity: 1; }
+    .metric-label {
+      font-size: 0.65rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 0.4rem;
+    }
+    .metric-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: -0.02em;
+    }
+    .metric-value.danger { color: var(--danger); }
+    .metric-value.safe   { color: var(--safe);   }
+    .metric-value.info   { color: var(--accent2); }
+
+    /* Verdict banner */
+    .verdict {
+      border-radius: 10px;
+      padding: 1rem 1.4rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      border: 1px solid;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .verdict.tumor {
+      background: rgba(239,68,68,0.08);
+      border-color: rgba(239,68,68,0.35);
+      color: #fca5a5;
+    }
+    .verdict.safe {
+      background: rgba(16,185,129,0.08);
+      border-color: rgba(16,185,129,0.35);
+      color: #6ee7b7;
+    }
+    .verdict-icon { font-size: 1.5rem; }
+    .verdict-sub {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Error */
+    #error-msg {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.85rem 1.2rem;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 8px;
+      color: #fca5a5;
+      font-size: 0.85rem;
+    }
+
+    /* Reset link */
+    #reset-btn {
+      display: none;
+      cursor: pointer;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      margin: 1.5rem auto 0;
+      letter-spacing: 0.08em;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    #reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Confidence bar */
+    .conf-bar-wrap {
+      margin-top: 0.5rem;
+      height: 5px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .conf-bar {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.8s cubic-bezier(.4,0,.2,1);
+    }
+    .conf-bar.high { background: var(--danger); }
+    .conf-bar.low  { background: var(--safe);   }
+  </style>
+</head>
+<body>
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="logo-dot"></div>
+    <span class="logo-text">NEUROSCAN</span>
+    <span class="logo-sub">DIP</span>
+    <span class="badge">CV · OTSU · ADAPTIVE</span>
+  </header>
+
+  <!-- ── Main ── -->
+  <main>
+
+    <!-- Upload area -->
+    <div id="drop-zone" role="button" aria-label="Upload MRI scan">
+      <input type="file" id="file-input" accept="image/*" />
+      <span class="drop-icon">🧠</span>
+      <p class="drop-title">Drop a brain MRI scan here</p>
+      <p class="drop-hint">PNG · JPG · BMP · TIFF &nbsp;|&nbsp; max 10 MB</p>
+    </div>
+
+    <p id="preview-name"></p>
+    <button id="analyze-btn">Run Analysis →</button>
+
+    <!-- Spinner -->
+    <div id="spinner">
+      <div class="spin-ring"></div>
+      <p>Applying segmentation pipeline…</p>
+    </div>
+
+    <!-- Error -->
+    <div id="error-msg"></div>
+
+    <!-- Results -->
+    <div id="results">
+
+      <!-- Verdict -->
+      <div id="verdict-box" class="verdict"></div>
+
+      <!-- Scan comparison -->
+      <p class="section-label">Scan Comparison</p>
+      <div class="scan-grid">
+        <div class="scan-card">
+          <div class="scan-card-header">
+            <span class="dot" style="background:#64748b"></span>
+            ORIGINAL MRI
+          </div>
+          <img id="img-original" alt="Original MRI" />
+        </div>
+        <div class="scan-card">
+          <div class="scan-card-header">
+            <span class="dot" style="background:#3b8beb"></span>
+            PROCESSED · SEGMENTED
+          </div>
+          <img id="img-processed" alt="Processed MRI" />
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <p class="section-label">Detection Metrics</p>
+      <div class="metrics-grid">
+
+        <div class="metric-card">
+          <p class="metric-label">Diagnosis</p>
+          <p class="metric-value" id="m-label">—</p>
+        </div>
+
+        <div class="metric-card">
+          <p class="metric-label">Confidence</p>
+          <p class="metric-value info" id="m-conf">—</p>
+          <div class="conf-bar-wrap">
+            <div class="conf-bar" id="conf-bar" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <p class="metric-label">Tumor Area (px²)</p>
+          <p class="metric-value" id="m-area-px">—</p>
+        </div>
+
+        <div class="metric-card">
+          <p class="metric-label">% of Brain</p>
+          <p class="metric-value" id="m-area-pct">—</p>
+        </div>
+
+        <div class="metric-card">
+          <p class="metric-label">Image Size</p>
+          <p class="metric-value" style="font-size:1rem" id="m-size">—</p>
+        </div>
+
+        <div class="metric-card">
+          <p class="metric-label">Contours Found</p>
+          <p class="metric-value info" id="m-contours">—</p>
+        </div>
+
+      </div>
+
+      <div style="text-align:center">
+        <button id="reset-btn">↩ Analyze another scan</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    const dropZone    = document.getElementById('drop-zone');
+    const fileInput   = document.getElementById('file-input');
+    const analyzeBtn  = document.getElementById('analyze-btn');
+    const previewName = document.getElementById('preview-name');
+    const spinner     = document.getElementById('spinner');
+    const results     = document.getElementById('results');
+    const errorMsg    = document.getElementById('error-msg');
+    const resetBtn    = document.getElementById('reset-btn');
+
+    let selectedFile = null;
+
+    // ── Drag & drop events ──────────────────────────────────────────────────
+    ['dragenter','dragover'].forEach(e =>
+      dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('dragover'); })
+    );
+    ['dragleave','drop'].forEach(e =>
+      dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('dragover'); })
+    );
+    dropZone.addEventListener('drop', ev => {
+      const file = ev.dataTransfer.files[0];
+      if (file) selectFile(file);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) selectFile(fileInput.files[0]);
+    });
+
+    function selectFile(file) {
+      selectedFile = file;
+      previewName.textContent = `📎  ${file.name}  (${(file.size / 1024).toFixed(1)} KB)`;
+      previewName.style.display = 'block';
+      analyzeBtn.style.display  = 'block';
+      errorMsg.style.display    = 'none';
+      results.style.display     = 'none';
+      resetBtn.style.display    = 'none';
+    }
+
+        // ── Submit ──────────────────────────────────────────────────────────────
+    analyzeBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      analyzeBtn.disabled      = true;
+      spinner.style.display    = 'block';
+      results.style.display    = 'none';
+      errorMsg.style.display   = 'none';
+
+      const formData = new FormData();
+      formData.append('image', selectedFile);
+
+      try {
+        const resp = await fetch('http://127.0.0.1:5001/analyze', { method: 'POST', body: formData });
+        const data = await resp.json();
+
+        if (!resp.ok || data.error) {
+          // Surfacing the real python issue inside the UI panel
+          showError(data.error || 'Unknown server execution error.');
+          return;
+        }
+
+        renderResults(data);
+
+      } catch (err) {
+        showError('Network connectivity error — Verify that app.py is running in your terminal window!');
+      } finally {
+        spinner.style.display = 'none';
+        analyzeBtn.disabled   = false;
+      }
+    });
+
+    // ── Render results ──────────────────────────────────────────────────────
+    function renderResults(data) {
+      const m = data.metrics;
+
+      // Images
+      document.getElementById('img-original').src  = `data:image/png;base64,${data.original}`;
+      document.getElementById('img-processed').src = `data:image/png;base64,${data.processed}`;
+
+      // Verdict banner
+      const verdictBox = document.getElementById('verdict-box');
+      if (m.tumor_detected) {
+        verdictBox.className = 'verdict tumor';
+        verdictBox.innerHTML = `
+          <span class="verdict-icon">⚠️</span>
+          <div>
+            <div>Potential Tumor Region Identified</div>
+            <div class="verdict-sub">Contour segmentation detected an abnormal bright region. Consult a specialist.</div>
+          </div>`;
+      } else {
+        verdictBox.className = 'verdict safe';
+        verdictBox.innerHTML = `
+          <span class="verdict-icon">✅</span>
+          <div>
+            <div>No Distinct Tumor Region Found</div>
+            <div class="verdict-sub">No statistically significant abnormal region was isolated. Always confirm clinically.</div>
+          </div>`;
+      }
+
+      // Metrics
+      const labelEl = document.getElementById('m-label');
+      labelEl.textContent = m.label;
+      labelEl.className   = 'metric-value ' + (m.tumor_detected ? 'danger' : 'safe');
+
+      const confEl = document.getElementById('m-conf');
+      confEl.textContent = m.confidence + '%';
+
+      const bar = document.getElementById('conf-bar');
+      bar.style.width = m.confidence + '%';
+      bar.className   = 'conf-bar ' + (m.confidence > 40 ? 'high' : 'low');
+
+      document.getElementById('m-area-px').textContent  =
+        m.tumor_area_px ? m.tumor_area_px.toLocaleString() : '—';
+      document.getElementById('m-area-pct').textContent =
+        m.tumor_detected ? m.tumor_area_pct + '%' : '—';
+      document.getElementById('m-size').textContent     = m.image_size;
+      document.getElementById('m-contours').textContent = m.contours_found;
+
+      results.style.display    = 'block';
+      resetBtn.style.display   = 'block';
+    }
+
+    // ── Error ───────────────────────────────────────────────────────────────
+    function showError(msg) {
+      errorMsg.textContent    = '⚠ ' + msg;
+      errorMsg.style.display  = 'block';
+      spinner.style.display   = 'none';
+    }
+
+    // ── Reset ───────────────────────────────────────────────────────────────
+    resetBtn.addEventListener('click', () => {
+      selectedFile              = null;
+      fileInput.value           = '';
+      previewName.style.display = 'none';
+      analyzeBtn.style.display  = 'none';
+      results.style.display     = 'none';
+      errorMsg.style.display    = 'none';
+      resetBtn.style.display    = 'none';
+    });
+  </script>
+</body>
+</html>
